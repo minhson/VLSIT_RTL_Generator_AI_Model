@@ -392,12 +392,15 @@ Separate hard requirements from estimates/goals. Record configuration, process/l
 
 | Metric ID | Metric | Target / limit | Conditions | Measurement method | Hard / goal |
 |---|---|---|---|---|---|
-| PPA-001 | Maximum frequency | <...> | <corner, voltage, config> | STA with named constraints | <...> |
+| PPA-001 | Target frequency, per clock domain (mandatory) | <MHz per clock ID of section 17.1.1> | <corner, voltage, config> | STA with named constraints; RTL synthesis gives an early estimate only | Hard |
+| PPA-001a | Maximum combinational logic depth, per clock domain (mandatory) | <N levels between two registers, or register and port> | <technology or library, unit: gate levels of the mapped netlist> | Longest register-to-register path in levels after synthesis (`ltp`/timing report) | Hard |
 | PPA-002 | Area | <...> | <library, utilization> | Cell area / placed area | <...> |
 | PPA-003 | Dynamic/leakage power | <...> | <activity and corner> | <tool/method> | <...> |
 | PERF-001 | Latency / throughput | <...> | <traffic> | Simulation / analysis | <...> |
 
 Do not claim timing closure from RTL synthesis alone. Link the SDC and analysis flow for clocks, I/O delays, uncertainty, exceptions, and corners.
+
+PPA-001 and PPA-001a are mandatory for every clock domain; a specification without them is not approved at Gate 1. Derive the logic-depth limit from the target frequency and the library: the clock period minus clock-to-Q, setup time and uncertainty, divided by the delay of a typical gate of the target library, with a margin for wiring. Example: 500 MHz (2 ns), 0.25 ns of register overhead and 0.06 ns per gate level give at most about 25 levels; with a 30% wiring margin, set 18 levels. State the pipeline policy: which data paths are pipelined, the number of stages, the resulting latency, and which latencies may change if a path exceeds the limit (any change of latency visible at a port is a specification change). Paths that are not single-cycle (multicycle) are listed with their SDC exception in section 17.1.3.
 
 ## 14. RTL implementation contract
 
@@ -412,11 +415,11 @@ Declare overridable parameters as parameter logic [31:0] PARA_<NAME>, with exact
 Use statically bounded, zero-based generate loops and declare genvar in the generate-for header. Use named port and parameter connections. Prefer clock enables; any ICG must use an approved dedicated module with a scan test-enable. Do not use signed/two-state hardware types, packages/imports, interfaces, RTL macros, initial blocks, simulation delays, casex, plain always, latches, multiple drivers, positional/wildcard connections, or unsupported constructs. Each RTL file header shall contain Project, Author: <USER_NAME> (user), AI Flow, AI Flow Page, Date, and Description. Indent with spaces only, do not use the default_nettype directive (lint/elaboration checking finds undeclared identifiers), comment each logic section, and keep RTL comment lines at or below 100 characters. REF-003 is the detailed authority.
 ### 14.2 RTL hierarchy
 
-| Module | Responsibility | Parent / instance | Clock/reset domains | Interface |
-|---|---|---|---|---|
-| m_<function> | <single function> | <parent/u_instance> | <...> | <...> |
+| Module | Responsibility | Parent / instance | Clock/reset domains | Interface | Source | Module specification |
+|---|---|---|---|---|---|---|
+| m_<function> | <single function> | <parent/u_instance> | <...> | <...> | <top / new / structural / reused / generated> | <[M01](modules/M01_m_<function>.md) or N/A: reason> |
 
-Identify structural top, state owners, and placement of protocol adapters, decode, arithmetic, and register logic. Keep functional logic in child modules.
+Identify structural top, state owners, and placement of protocol adapters, decode, arithmetic, and register logic. Keep functional logic in child modules. Source is `top` for the IP top (described by this file), `new` or `structural` for a module written for this IP, `reused` for a library module with its own specification, and `generated` for generated RTL such as the CSR block. Every `new` and `structural` module has its own module specification `modules/M<NN>_<module>.md` beside this file, written from `VLSIT_Module_Specification_Template.md` and linked in the last column; a `reused` or `generated` module links its own document or the CSR workbook.
 
 ### 14.3 Synthesis assumptions
 
